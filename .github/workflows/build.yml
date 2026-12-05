@@ -43,9 +43,6 @@ jobs:
             "pefile~=2024.8.26" \
             coloredlogs
 
-          python3 -m venv "$RUNNER_TEMP/uefi-venv"
-          "$RUNNER_TEMP/uefi-venv/bin/python" -m pip install -r "$MU_DIR/pip-requirements.txt"
-
       - name: Prepare Mu-Silicium
         run: |
           chmod +x uefi/apply.sh
