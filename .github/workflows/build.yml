@@ -32,6 +32,10 @@ jobs:
             lld-18 \
             llvm-18
 
+      - name: Install Python dependencies
+        run: |
+          python3 -m pip install --user -r ../../Mu-Silicium-3.6/requirements.txt
+
       - name: Prepare Mu-Silicium
         run: |
           chmod +x uefi/apply.sh
