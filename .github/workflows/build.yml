@@ -32,6 +32,9 @@ jobs:
             lld-18 \
             llvm-18
 
+      - name: Add LLVM tools to PATH
+        run: echo "/usr/lib/llvm-18/bin" >> "$GITHUB_PATH"
+
       - name: Install Python dependencies
         run: |
           python3 -m venv "$RUNNER_TEMP/uefi-venv"
