@@ -1,0 +1,60 @@
+
+name: Build HakiOS UEFI
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+
+    steps:
+      - name: Checkout device repository
+        uses: actions/checkout@v4
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            build-essential \
+            uuid-dev \
+            acpica-tools \
+            nasm \
+            python3 \
+            python3-pip \
+            python3-venv \
+            libssl-dev \
+            clang-18 \
+            lld-18 \
+            llvm-18
+
+      - name: Prepare Mu-Silicium
+        run: |
+          chmod +x uefi/apply.sh
+          ./uefi/apply.sh
+
+      - name: Build miatoll UEFI
+        run: |
+          cd ../../Mu-Silicium-3.6
+          CLANG_BIN=/usr/lib/llvm-18/bin/ \
+            python3 build_uefi.py -d miatoll -m 0 -r RELEASE
+
+      - name: Collect firmware artifacts
+        if: success()
+        run: |
+          mkdir -p "$GITHUB_WORKSPACE/artifacts"
+          find ../../Mu-Silicium-3.6/Build -type f \
+            \( -iname '*.fd' -o -iname '*.efi' -o -iname '*.bin' -o -iname '*.img' \) \
+            -exec cp --parents {} "$GITHUB_WORKSPACE/artifacts/" \;
+
+      - name: Upload firmware
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: miatoll-uefi
+          path: artifacts/
+          if-no-files-found: error
