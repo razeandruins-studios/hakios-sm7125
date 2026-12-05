@@ -34,7 +34,12 @@ jobs:
 
       - name: Install Python dependencies
         run: |
-          python3 -m pip install --user -r ../../Mu-Silicium-3.6/pip-requirements.txt
+          MU_DIR="$GITHUB_WORKSPACE/../../Mu-Silicium-3.6"
+          echo "Mu directory: $MU_DIR"
+          ls -l "$MU_DIR/pip-requirements.txt"
+
+          python3 -m venv "$RUNNER_TEMP/uefi-venv"
+          "$RUNNER_TEMP/uefi-venv/bin/python" -m pip install -r "$MU_DIR/pip-requirements.txt"
 
       - name: Prepare Mu-Silicium
         run: |
@@ -45,7 +50,7 @@ jobs:
         run: |
           cd ../../Mu-Silicium-3.6
           CLANG_BIN=/usr/lib/llvm-18/bin/ \
-            python3 build_uefi.py -d miatoll -m 0 -r RELEASE
+            "$RUNNER_TEMP/uefi-venv/bin/python" build_uefi.py -d miatoll -m 0 -r RELEASE
 
       - name: Collect firmware artifacts
         if: success()
