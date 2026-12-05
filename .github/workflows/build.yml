@@ -76,13 +76,29 @@ jobs:
           CLANG_BIN=/usr/lib/llvm-18/bin/ \
             "$RUNNER_TEMP/uefi-venv/bin/python" build_uefi.py -d miatoll -m 0 -r RELEASE
 
+
       - name: Collect firmware artifacts
         if: success()
         run: |
-          mkdir -p "$GITHUB_WORKSPACE/artifacts"
-          find ../../Mu-Silicium-3.6/Build -type f \
-            \( -iname '*.fd' -o -iname '*.efi' -o -iname '*.bin' -o -iname '*.img' \) \
-            -exec cp --parents {} "$GITHUB_WORKSPACE/artifacts/" \;
+          set -e
+          MU_DIR="$GITHUB_WORKSPACE/../../Mu-Silicium-3.6"
+          ART="$GITHUB_WORKSPACE/artifacts"
+
+          mkdir -p "$ART"
+
+          cp "$MU_DIR/Mu-miatoll-0.img" "$ART/"
+
+          if [ -f "$MU_DIR/Build/miatollPkg/RELEASE_CLANGPDB/FV/MIATOLL_UEFI.fd" ]; then
+            cp "$MU_DIR/Build/miatollPkg/RELEASE_CLANGPDB/FV/MIATOLL_UEFI.fd" "$ART/"
+          fi
+
+          if [ -f "$MU_DIR/BootShim/BootShim.bin" ]; then
+            cp "$MU_DIR/BootShim/BootShim.bin" "$ART/"
+          fi
+
+          echo "=== COLLECTED FILES ==="
+          ls -lh "$ART"
+
 
       - name: Upload firmware
         if: success()
