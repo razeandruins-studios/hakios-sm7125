@@ -1,4 +1,3 @@
-
 name: Build HakiOS UEFI
 
 on:
@@ -54,16 +53,17 @@ jobs:
       - name: Add LLVM tools to PATH
         run: echo "/usr/lib/llvm-18/bin" >> "$GITHUB_PATH"
 
-      - name: Install Python dependencies
+      - name: Install Mu-Silicium 3.6 Python requirements
         run: |
           python3 -m venv "$RUNNER_TEMP/uefi-venv"
           "$RUNNER_TEMP/uefi-venv/bin/pip" install \
-            "edk2-pytool-library~=0.23.17" \
-            "edk2-pytool-extensions~=0.31.2" \
+            "edk2-pytool-library~=0.23.8" \
+            "edk2-pytool-extensions~=0.30.2" \
             "antlr4-python3-runtime==4.13.2" \
-            "regex==2026.9.29" \
+            "regex==2026.5.9" \
             "pefile~=2024.8.26" \
             coloredlogs
+          "$RUNNER_TEMP/uefi-venv/bin/pip" freeze
 
       - name: Prepare Mu-Silicium
         run: |
@@ -76,34 +76,41 @@ jobs:
           CLANG_BIN=/usr/lib/llvm-18/bin/ \
             "$RUNNER_TEMP/uefi-venv/bin/python" build_uefi.py -d miatoll -m 0 -r RELEASE
 
-
-      - name: Collect firmware artifacts
+      - name: Collect and verify firmware artifacts
         if: success()
         run: |
-          set -e
+          set -euo pipefail
           MU_DIR="$GITHUB_WORKSPACE/../../Mu-Silicium-3.6"
           ART="$GITHUB_WORKSPACE/artifacts"
+          UEFI="$MU_DIR/Build/miatollPkg/RELEASE_CLANGPDB/FV/MIATOLL_UEFI.fd"
+
+          test -f "$UEFI"
+          test -f "$MU_DIR/Mu-miatoll-0.img"
+          test -f "$MU_DIR/BootShim/BootShim.bin"
 
           mkdir -p "$ART"
-
+          cp "$UEFI" "$ART/MIATOLL_UEFI.fd"
           cp "$MU_DIR/Mu-miatoll-0.img" "$ART/"
+          cp "$MU_DIR/BootShim/BootShim.bin" "$ART/"
 
-          if [ -f "$MU_DIR/Build/miatollPkg/RELEASE_CLANGPDB/FV/MIATOLL_UEFI.fd" ]; then
-            cp "$MU_DIR/Build/miatollPkg/RELEASE_CLANGPDB/FV/MIATOLL_UEFI.fd" "$ART/"
+          EXPECTED="$(awk '$2 == "MIATOLL_UEFI.fd" {print $1}' prebuilt/SHA256SUMS)"
+          ACTUAL="$(sha256sum "$ART/MIATOLL_UEFI.fd" | awk '{print $1}')"
+
+          echo "Expected MIATOLL_UEFI.fd: $EXPECTED"
+          echo "Built MIATOLL_UEFI.fd:    $ACTUAL"
+          test -n "$EXPECTED"
+          if [ "$ACTUAL" != "$EXPECTED" ]; then
+            echo "::error::UEFI checksum does not match the repository's known-good boot image. Refusing to upload this artifact."
+            exit 1
           fi
 
-          if [ -f "$MU_DIR/BootShim/BootShim.bin" ]; then
-            cp "$MU_DIR/BootShim/BootShim.bin" "$ART/"
-          fi
-
-          echo "=== COLLECTED FILES ==="
+          echo "=== VERIFIED ARTIFACTS ==="
           ls -lh "$ART"
 
-
-      - name: Upload firmware
+      - name: Upload verified firmware
         if: success()
         uses: actions/upload-artifact@v4
         with:
-          name: miatoll-uefi
+          name: miatoll-uefi-verified
           path: artifacts/
           if-no-files-found: error
